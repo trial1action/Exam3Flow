@@ -359,9 +359,9 @@
 
     function supabaseHeaders(extra = {}) {
       return {
-        'apikey': SUPABASE_PUBLISHABLE_KEY,
-        // sb_publishable_* keys are not JWTs: do not send them as Bearer tokens.
         'Content-Type': 'application/json',
+        'apikey': SUPABASE_PUBLISHABLE_KEY,
+        'Authorization': `Bearer ${SUPABASE_PUBLISHABLE_KEY}`,
         ...extra
       };
     }
