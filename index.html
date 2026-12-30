@@ -360,7 +360,7 @@
     function supabaseHeaders(extra = {}) {
       return {
         'apikey': SUPABASE_PUBLISHABLE_KEY,
-        'Authorization': `Bearer ${SUPABASE_PUBLISHABLE_KEY}`,
+        // sb_publishable_* keys are not JWTs: do not send them as Bearer tokens.
         'Content-Type': 'application/json',
         ...extra
       };
@@ -2001,7 +2001,26 @@
           submittedAt: Date.now()
         };
 
-        await saveSubmissionToDb(submission);
+        try {
+          await saveSubmissionToDb(submission);
+        } catch (error) {
+          console.error('Exam submission was NOT saved to Supabase:', error);
+          const details = String(error?.message || error || 'Unknown error');
+          let message = 'Submission could not be saved. Please retry and contact your teacher if it continues.';
+          if (details.includes('(401)')) {
+            message = 'Supabase rejected the API key (401). Verify the project URL and publishable key.';
+          } else if (details.includes('(403)')) {
+            message = 'Supabase denied the submission (403). Check the exam_responses INSERT grant and RLS policy.';
+          } else if (details.includes('(404)')) {
+            message = 'Supabase table/API not found (404). Check that public.exam_responses exists.';
+          } else if (details.includes('(400)')) {
+            message = 'Supabase rejected the data (400). Check the table columns and SQL setup.';
+          } else if (details.toLowerCase().includes('failed to fetch')) {
+            message = 'Cannot reach Supabase. Check your internet connection, project status, and browser console.';
+          }
+          showToast(message, 'error');
+          return; // Keep the exam session and answers in place so the student can retry.
+        }
 
         // Live Google Sheets Webhook Sync (if configured)
         const targetWebhookUrl = (
